@@ -1,0 +1,41 @@
+name: Check the list
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      SENDER: ${{ github.event.pull_request.user.login }}
+      SENDER_ID: ${{ github.event.pull_request.user.id }}
+      FROM: ${{ github.event.pull_request.head.repo.full_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: new
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check the list
+        if: github.event_name == 'push'
+        run: node new/tools/build-catalogue.js --check
+      # A pull request is checked with the checker as it is now, not with the one in the pull request.
+      - name: Check the pull request
+        if: github.event_name == 'pull_request'
+        run: |
+          git -C new worktree add ../now HEAD^1
+          # The maker: the account itself (its number stays the same, a name can be taken over), and a branch of this repo.
+          # A pull request the maker opens from somebody's fork is still somebody else's work.
+          if [ "$SENDER" = "rykerrrrr" ] && { [ "$SENDER_ID" != "221611881" ] || [ "$FROM" != "$GITHUB_REPOSITORY" ]; }; then SENDER="not-the-maker"; fi
+          others=$(git -C new diff --name-only HEAD^1 HEAD | grep -vx 'data/catalogue.json' || true)
+          if [ "$SENDER" != "rykerrrrr" ] && [ -n "$others" ]; then
+            echo "Change only data/catalogue.json. This pull request also changes:"; echo "$others"; exit 1
+          fi
+          node now/tools/build-catalogue.js --check --dir new --base now/data/catalogue.json --sender "$SENDER"

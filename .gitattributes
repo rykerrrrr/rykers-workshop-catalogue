@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.sig -text
+data/catalogue-signed.json -text
+data/catalogue.json -text
